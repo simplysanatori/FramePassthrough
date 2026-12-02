@@ -6,9 +6,9 @@ The app reads its SteamVR actions only while its gate is open. The gate is open 
 
 A game is any SteamVR scene application other than SteamVR Home, the stock environments and SteamVR's own components. OpenXR titles count. The Frame's home view runs no scene application.
 
-How passthrough is detected (`passthrough_signal` `auto`), as seen on SteamVR 2.19.1:
+How passthrough is detected (`passthrough_signal` `auto`), as seen on SteamVR 2.19.1 to 2.19.5:
 
-- **No game running.** Opening or closing passthrough flips SteamVR's `camera.enableConstructRoomView` setting and sends `VREvent_CameraSettingsHaveChanged`. The app reads that setting on the event and every 500 ms. The dashboard does not change it.
+- **No game running.** Opening or closing passthrough flips SteamVR's `camera.enableConstructRoomView` setting and sends `VREvent_CameraSettingsHaveChanged`. XRService also logs `currentRoomViewRenderingMode` (0 = off) to `vrserver.txt`. The app reads the setting on the event and every 500 ms, and whichever of the two changed last wins. The dashboard changes neither. On SteamOS beta 20261201 a SteamVR session once stopped flipping the setting until SteamVR restarted, while the logged mode kept up.
 - **A game running.** SteamVR sends `VREvent_RoomViewShown` and `VREvent_RoomViewHidden`. Passthrough opened from the dashboard sends no event, but XRService logs `currentRoomViewRenderingMode` (0 = off) to `vrserver.txt`. The newer of the two wins. When a game starts, passthrough counts as off until one of them says otherwise.
 - If the app has nothing to go on yet, it lets the gestures act rather than go dead.
 

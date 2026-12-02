@@ -216,11 +216,12 @@ void test_passthrough_state() {
     // History: the newest logged mode is known after the first poll.
     append(file, block(0) + block(6) + block(0) + block(6));
 
-    // Home view (no scene app): camera.enableConstructRoomView decides,
-    // whatever the log or stray events say.
+    // Home view (no scene app): the newest change of
+    // camera.enableConstructRoomView or the logged mode decides; stray
+    // events do not.
     PassthroughState state(PassthroughSignal::Auto, file);
     state.poll();
-    CHECK(state.visibility() == Visibility::Unknown); // setting not read yet
+    CHECK(state.visibility() == Visibility::Visible); // setting not read yet: newest logged mode is 6
     state.on_construct_setting(true);
     CHECK(state.visibility() == Visibility::Visible);
     state.on_construct_setting(false);
@@ -380,6 +381,72 @@ void test_set_config_option() {
 
 } // namespace
 
+// Replays the home view of 2026-12-01/02 (SteamOS beta 20261201). From 22:59
+// the setting stayed false while XRService's logged mode and its passthrough
+// cameras followed every open and close, until SteamVR restarted at 02:22.
+void test_home_setting_stuck_replay() {
+    TempDir dir;
+    const auto file = dir.path / "vrserver.txt";
+    append(file, block(0));
+    PassthroughState state(PassthroughSignal::Auto, file);
+    state.on_construct_setting(false);
+    state.poll();
+    CHECK(state.visibility() == Visibility::Hidden);
+    struct Step { char kind; int value; Visibility expect; const char* when; };
+    // kind: c = setting re-read (no change), m = logged mode, s = scene app
+    const Step steps[] = {
+        {'m', 6, Visibility::Visible, "02:10:36 open, setting still false"},
+        {'c', 0, Visibility::Visible, "setting re-read every 500 ms"},
+        {'m', 0, Visibility::Hidden, "02:10:39 close"},
+        {'m', 6, Visibility::Visible, "02:10:42 open"},
+        {'m', 6, Visibility::Visible, "same mode logged again"},
+        {'c', 0, Visibility::Visible, "setting re-read"},
+        {'m', 0, Visibility::Hidden, "02:10:55 close"},
+        {'m', 6, Visibility::Visible, "02:11:21 open"},
+        {'s', 1, Visibility::Hidden, "02:11:33 game starts"},
+        {'m', 0, Visibility::Hidden, "game hides Room View"},
+        {'s', 0, Visibility::Hidden, "02:12:34 game quits, passthrough closed"},
+        {'m', 6, Visibility::Visible, "02:12:55 open"},
+        {'m', 0, Visibility::Hidden, "02:21:02 close"},
+    };
+    for (const auto& step : steps) {
+        if (step.kind == 's') state.set_scene_app_running(step.value != 0);
+        if (step.kind == 'c') state.on_construct_setting(step.value != 0);
+        if (step.kind == 'm') { append(file, block(step.value)); state.poll(); }
+        if (state.visibility() != step.expect) std::cerr << "  at " << step.when << "\n";
+        CHECK(state.visibility() == step.expect);
+    }
+
+    // A working session after the restart: setting and mode change together,
+    // in either order, and a stale setting left visible is undone by a newer
+    // logged close.
+    for (bool setting_first : {true, false}) {
+        TempDir d;
+        const auto f = d.path / "vrserver.txt";
+        append(f, block(0));
+        PassthroughState ok(PassthroughSignal::Auto, f);
+        ok.on_construct_setting(false);
+        ok.poll();
+        for (bool on : {true, false, true, false}) {
+            if (setting_first) ok.on_construct_setting(on);
+            append(f, block(on ? 6 : 0));
+            ok.poll();
+            if (!setting_first) ok.on_construct_setting(on);
+            CHECK(ok.visibility() == (on ? Visibility::Visible : Visibility::Hidden));
+        }
+    }
+    TempDir d;
+    const auto f = d.path / "vrserver.txt";
+    append(f, block(6));
+    PassthroughState stale(PassthroughSignal::Auto, f);
+    stale.poll();
+    stale.on_construct_setting(true); // left true from an earlier session
+    CHECK(stale.visibility() == Visibility::Visible);
+    append(f, block(0));
+    stale.poll();
+    CHECK(stale.visibility() == Visibility::Hidden);
+}
+
 int main() {
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"gate_open_closed", test_gate_open_closed},
@@ -391,6 +458,7 @@ int main() {
         {"log_follower", test_log_follower},
         {"passthrough_state", test_passthrough_state},
         {"in_game_replay", test_in_game_replay},
+        {"home_setting_stuck_replay", test_home_setting_stuck_replay},
         {"scene_classification", test_scene_classification},
         {"config", test_config},
         {"set_config_option", test_set_config_option},

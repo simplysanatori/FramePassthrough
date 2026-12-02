@@ -12,7 +12,7 @@ I also restored the colour / mono camera switch that the original removed in 0.1
 
 ## Status
 
-Version 0.2.0. It runs on my Steam Frame.
+Version 0.2.1. It runs on my Steam Frame.
 
 Known issues:
 

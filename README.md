@@ -21,11 +21,11 @@ It runs in the background on the Frame and starts with SteamVR. It reads your th
 
 ## Install
 
-1. Download `framepassthrough-0.2.0-linux-arm64.tar.gz` from [Releases](https://github.com/simplysanatori/FramePassthrough/releases).
+1. Download `framepassthrough-0.2.1-linux-arm64.tar.gz` from [Releases](https://github.com/simplysanatori/FramePassthrough/releases).
 2. Unpack and install it from the download folder:
 
    ```sh
-   mkdir -p fp && tar -xzf framepassthrough-0.2.0-linux-arm64.tar.gz -C fp
+   mkdir -p fp && tar -xzf framepassthrough-0.2.1-linux-arm64.tar.gz -C fp
    ./fp/install.sh
    ```
 

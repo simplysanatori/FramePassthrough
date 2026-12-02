@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 (December 2026)
+
+- Passthrough in Home is detected again when SteamVR stops updating `camera.enableConstructRoomView`. On SteamOS beta 20261201 a SteamVR session stopped flipping it until SteamVR restarted, so the gestures never turned on. In Home the app now goes by whichever changed last: that setting or XRService's logged room view mode.
+
 ## 0.2.0 (November 2026)
 
 The first release of FramePassthrough, a fork of KominoVR's Frame Passthrough Shortcuts 0.1.1 for the Steam Frame. The original reacts to the stick gestures all the time, so a game's own stick hold or double-press can trigger it. This fork only reacts while passthrough is showing, in Home or in a game.

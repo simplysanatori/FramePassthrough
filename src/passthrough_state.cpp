@@ -98,7 +98,9 @@ void PassthroughState::poll() {
         const auto mode = parse_room_view_rendering_mode(line);
         if (!mode) return;
         last_mode_ = *mode;
-        from_log_ = {*mode != 0 ? Visibility::Visible : Visibility::Hidden, ++sequence_};
+        const auto value = *mode != 0 ? Visibility::Visible : Visibility::Hidden;
+        from_log_ = {value, ++sequence_};
+        if (from_log_change_.value != value) from_log_change_ = {value, sequence_};
     });
 }
 
@@ -110,7 +112,14 @@ Visibility PassthroughState::visibility() const {
     case PassthroughSignal::SteamVrLog: return from_log_.value;
     case PassthroughSignal::Auto:
     {
-        if (!scene_running_) return from_setting_.value;
+        if (!scene_running_) {
+            // Home view: whichever of the setting and the logged mode changed
+            // last. Repeated log lines with the same mode do not count, so
+            // they cannot undo a newer setting change.
+            if (from_setting_.value == Visibility::Unknown) return from_log_change_.value;
+            if (from_log_change_.value == Visibility::Unknown) return from_setting_.value;
+            return from_log_change_.sequence > from_setting_.sequence ? from_log_change_.value : from_setting_.value;
+        }
         // In a scene app the newest of: RoomViewShown / Hidden, the logged
         // XRService mode (which alone reports Room View opened from the
         // dashboard), and the scene app's start.

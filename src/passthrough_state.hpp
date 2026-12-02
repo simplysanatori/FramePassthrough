@@ -15,8 +15,8 @@ namespace fps {
 
 // Which signal decides whether passthrough is visible.
 enum class PassthroughSignal {
-    Auto,       // Setting while no scene app runs; newest of Events / SteamVrLog
-                // while one does
+    Auto,       // Newest change of Setting / SteamVrLog while no scene app runs;
+                // newest of Events / SteamVrLog while one does
     Setting,    // camera.enableConstructRoomView only
     Events,     // OpenVR VREvent_RoomViewShown / VREvent_RoomViewHidden only
     SteamVrLog, // XRService room view rendering mode, as logged by vrserver
@@ -53,8 +53,11 @@ private:
 // camera.enableConstructRoomView (announced by VREvent_CameraSettingsHaveChanged),
 // XRService's logged currentRoomViewRenderingMode (6 / 0) and the
 // compositor's RoomViewFullyOccludingApp flag together, and nothing else
-// (dashboard open / close, standby) flips them. The setting changes first
-// and is public API, so it decides in the home view. Room View over a
+// (dashboard open / close, standby) flips them. In the home view the newest
+// change of the setting or the logged mode decides: on 2026-12-01 a SteamVR
+// session (SteamOS beta 20261201) stopped flipping the setting from 22:59
+// until SteamVR restarted, while the logged mode kept following every open
+// and close. Room View over a
 // running scene app is reported by VREvent_RoomViewShown / Hidden ("for
 // scene apps only") and by the XRService mode, so those decide then.
 class PassthroughState {
@@ -90,6 +93,7 @@ private:
     LogFollower log_;
     Observation from_events_;
     Observation from_log_;
+    Observation from_log_change_; // from_log_, bumped only when the value changes
     Observation from_setting_;
     Observation from_scene_start_;
     bool scene_running_ = false;
